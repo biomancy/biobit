@@ -18,7 +18,7 @@ define_entity_family! {
         id_ref: DatasetIdRef,
         kind_doc: "The concrete type of a dataset or dataset identifier.",
         variants: {
-            /// One or more independent FASTQ files.
+            /// One or more single-end FASTQ groups.
             Fastq(fastq::Single, fastq::SingleId),
             /// One or more ordered read-one/read-two FASTQ pairs.
             PairedFastq(fastq::Paired, fastq::PairedId),
@@ -35,6 +35,13 @@ impl Dataset {
         }
     }
 
+    fn has_umi(&self) -> bool {
+        match self {
+            Self::Fastq(single) => single.has_umi(),
+            Self::PairedFastq(paired) => paired.has_umi(),
+        }
+    }
+
     /// Checks Asset relationships and coverage within Data.
     ///
     /// 1. Each Dataset must refer to existing Assets.
@@ -42,7 +49,8 @@ impl Dataset {
     ///    same Acquisition.
     /// 3. For one Acquisition, Datasets of the same kind must not have Asset sets
     ///    that are strict subsets of each other.
-    /// 4. Every Asset must be used by at least one Dataset.
+    /// 4. Representations of one Acquisition must agree on UMI presence.
+    /// 5. Every Asset must be used by at least one Dataset.
     ///
     /// These checks compare IDs; authors establish whether different Datasets
     /// actually contain equivalent observations.
@@ -53,25 +61,26 @@ impl Dataset {
 
         for dataset in data.datasets() {
             // Check Asset references, then collect this representation's IDs.
-            let members: BTreeSet<_> = match dataset {
-                Self::Fastq(single) => {
-                    single.validate_against(data)?;
-                    single
-                        .assets()
-                        .iter()
-                        .map(|id| id.as_untyped().clone())
-                        .collect()
-                }
-                Self::PairedFastq(paired) => {
-                    paired.validate_against(data)?;
-                    paired
-                        .pairs()
-                        .iter()
-                        .flat_map(|pair| [pair.read1(), pair.read2()])
-                        .map(|id| id.as_untyped().clone())
-                        .collect()
-                }
+            let mut members = BTreeSet::new();
+            let mut register = |field, id: &crate::data::asset::fastq::FastqId| {
+                data.get(id).ok_or_else(|| {
+                    Error::missing(
+                        "Dataset",
+                        dataset.id().as_untyped(),
+                        field,
+                        "Asset",
+                        id.as_untyped(),
+                    )
+                })??;
+                members.insert(id.as_untyped().clone());
+                Ok::<_, Error>(())
             };
+            match dataset {
+                Self::Fastq(single) => single.assets().try_for_each(|id| register("reads", id))?,
+                Self::PairedFastq(paired) => {
+                    paired.assets().try_for_each(|id| register("pairs", id))?
+                }
+            }
 
             // An Asset may be shared only by representations of one Acquisition.
             let acquisition = dataset.acquisition();
@@ -96,6 +105,15 @@ impl Dataset {
                 .entry(acquisition.as_untyped().clone())
                 .or_default();
             for (other, other_members) in prior.iter() {
+                if dataset.has_umi() != other.has_umi() {
+                    return Err(Error::invalid(
+                        "Dataset",
+                        format!(
+                            "datasets for acquisition '{}' must agree on UMI presence",
+                            acquisition.as_untyped()
+                        ),
+                    ));
+                }
                 if dataset.kind() != other.kind() || members.len() == other_members.len() {
                     continue;
                 }

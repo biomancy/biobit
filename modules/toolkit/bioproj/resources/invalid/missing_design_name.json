@@ -141,16 +141,20 @@
         "type": "Fastq",
         "id": "DATA_SE_DNA",
         "acquisition": "ACQ_SE_DNA",
-        "assets": [
-          "DNA"
+        "reads": [
+          {
+            "read": "DNA"
+          }
         ]
       },
       {
         "type": "Fastq",
         "id": "DATA_SE_RNA",
         "acquisition": "ACQ_SE_RNA",
-        "assets": [
-          "RNA"
+        "reads": [
+          {
+            "read": "RNA"
+          }
         ]
       },
       {
@@ -158,10 +162,10 @@
         "id": "DATA_PE_DNA",
         "acquisition": "ACQ_PE_DNA",
         "pairs": [
-          [
-            "DNA_R1",
-            "DNA_R2"
-          ]
+          {
+            "read1": "DNA_R1",
+            "read2": "DNA_R2"
+          }
         ]
       },
       {
@@ -169,18 +173,20 @@
         "id": "DATA_PE_RNA",
         "acquisition": "ACQ_PE_RNA",
         "pairs": [
-          [
-            "RNA_R1",
-            "RNA_R2"
-          ]
+          {
+            "read1": "RNA_R1",
+            "read2": "RNA_R2"
+          }
         ]
       },
       {
         "type": "Fastq",
         "id": "DATA_POOL",
         "acquisition": "ACQ_POOL",
-        "assets": [
-          "POOL"
+        "reads": [
+          {
+            "read": "POOL"
+          }
         ]
       }
     ]

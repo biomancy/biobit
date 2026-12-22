@@ -9,7 +9,7 @@
   },
   "data": {
     "assets": [{"type": "Fastq", "id": "SHARED", "location": "SHARED.fq.gz"}],
-    "datasets": [{"type": "Fastq", "id": "SHARED", "acquisition": "SHARED", "assets": ["SHARED"]}]
+    "datasets": [{"type": "Fastq", "id": "SHARED", "acquisition": "SHARED", "reads": [{"read": "SHARED"}]}]
   },
   "design": {
     "units": [{"id": "SHARED", "acquisitions": ["SHARED"]}],

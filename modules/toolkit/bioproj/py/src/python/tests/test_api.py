@@ -164,12 +164,17 @@ def test_data_getters_expose_dataset_layout(data: Data) -> None:
     single = data.datasets["DATA_SINGLE"]
     assert isinstance(single, dataset.Fastq)
     assert single.acquisition == acquisition.IlluminaSingleEndSequencingId("ACQ_SINGLE")
-    assert single.assets == {asset.FastqId("AST_SINGLE")}
+    (read,) = single.reads
+    assert read.read == asset.FastqId("AST_SINGLE")
+    assert read.barcodes.umi is None
 
     paired = data.datasets["DATA1"]
     assert isinstance(paired, dataset.PairedFastq)
     assert paired.acquisition == acquisition.IlluminaPairedEndSequencingId("ACQ1")
-    assert paired.pairs == {(asset.FastqId("AST_R1"), asset.FastqId("AST_R2"))}
+    (pair,) = paired.pairs
+    assert pair.read1 == asset.FastqId("AST_R1")
+    assert pair.read2 == asset.FastqId("AST_R2")
+    assert pair.barcodes.umi == asset.FastqId("AST_UMI")
 
 
 def test_design_getters_expose_each_layout(designs: Designs) -> None:
@@ -264,14 +269,19 @@ def test_id_wrappers_keep_their_type() -> None:
         _ = SourceId("A") < ProjectId("A")  # type: ignore[operator]
 
 
-def test_pair_input_requires_two_typed_asset_ids(data: Data) -> None:
-    paired = data.datasets[dataset.PairedFastqId("DATA1")]
-    with pytest.raises(ValueError, match="tuple of length 2"):
-        dataset.PairedFastq(
-            dataset.PairedFastqId("BAD"),
-            acquisition=paired.acquisition,
-            pairs=[(asset.FastqId("AST_R1"),)],  # type: ignore[list-item]
-        )
+def test_single_end_read_accepts_barcodes() -> None:
+    umi = asset.FastqId("AST_UMI")
+    group = dataset.Read(
+        asset.FastqId("AST_SINGLE"), barcodes=dataset.Barcodes(umi=umi)
+    )
+    single = dataset.Fastq(
+        dataset.FastqId("WITH_UMI"),
+        acquisition=acquisition.IlluminaSingleEndSequencingId("ACQ_SINGLE"),
+        reads=[group],
+    )
+    assert single.reads == {group}
+    (read,) = single.reads
+    assert read.barcodes.umi == umi
 
 
 def test_design_names_are_exposed_and_read_only() -> None:

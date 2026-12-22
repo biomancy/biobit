@@ -38,11 +38,11 @@
       {"type": "Fastq", "id": "CONTROL", "location": "control.fq.gz"}
     ],
     "datasets": [
-      {"type": "PairedFastq", "id": "RUN1", "acquisition": "RUN1", "pairs": [["Z_READ1", "A_READ2"]]},
-      {"type": "PairedFastq", "id": "RUN2", "acquisition": "RUN2", "pairs": [["RUN2_R1", "RUN2_R2"]]},
-      {"type": "Fastq", "id": "RUN3", "acquisition": "RUN3", "assets": ["RUN3"]},
-      {"type": "Fastq", "id": "DNA", "acquisition": "RUN_DNA", "assets": ["DNA"]},
-      {"type": "Fastq", "id": "CONTROL", "acquisition": "RUN_CONTROL", "assets": ["CONTROL"]}
+      {"type": "PairedFastq", "id": "RUN1", "acquisition": "RUN1", "pairs": [{"read1": "Z_READ1", "read2": "A_READ2"}]},
+      {"type": "PairedFastq", "id": "RUN2", "acquisition": "RUN2", "pairs": [{"read1": "RUN2_R1", "read2": "RUN2_R2"}]},
+      {"type": "Fastq", "id": "RUN3", "acquisition": "RUN3", "reads": [{"read": "RUN3"}]},
+      {"type": "Fastq", "id": "DNA", "acquisition": "RUN_DNA", "reads": [{"read": "DNA"}]},
+      {"type": "Fastq", "id": "CONTROL", "acquisition": "RUN_CONTROL", "reads": [{"read": "CONTROL"}]}
     ]
   },
   "design": {

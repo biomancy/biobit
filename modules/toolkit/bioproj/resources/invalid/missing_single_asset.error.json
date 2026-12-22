@@ -2,7 +2,7 @@
   "error": "MissingReference",
   "owner": "Dataset",
   "id": "DATA1",
-  "field": "assets",
+  "field": "reads",
   "target": "Asset",
   "target_id": "MISSING"
 }

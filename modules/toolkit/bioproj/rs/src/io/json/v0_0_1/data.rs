@@ -6,7 +6,7 @@
 
 use crate::data::asset::fastq::{Fastq, FastqId};
 use crate::data::dataset::fastq::{
-    Pair, Paired, PairedId, PairedInput, Single, SingleId, SingleInput,
+    Barcodes, Pair, Paired, PairedId, PairedInput, Read, Single, SingleId, SingleInput,
 };
 use crate::data::{Asset, Data, Dataset};
 use crate::provenance::acquisition::illumina::{PairedEndSequencingId, SingleEndSequencingId};
@@ -47,13 +47,46 @@ impl AssetFromWire {
     }
 }
 
+#[derive(Deserialize, Serialize, Eq, PartialEq, Ord, PartialOrd)]
+#[serde(deny_unknown_fields)]
+struct BarcodesWire<Id> {
+    umi: Id,
+}
+
+impl From<Option<BarcodesWire<FastqId>>> for Barcodes {
+    fn from(value: Option<BarcodesWire<FastqId>>) -> Self {
+        Self::new(value.map(|b| b.umi))
+    }
+}
+
+fn barcodes_to_wire(barcodes: &Barcodes) -> Option<BarcodesWire<&FastqId>> {
+    barcodes.umi().map(|umi| BarcodesWire { umi })
+}
+
+#[derive(Deserialize, Serialize, Eq, PartialEq, Ord, PartialOrd)]
+#[serde(deny_unknown_fields)]
+struct ReadWire<Id> {
+    read: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    barcodes: Option<BarcodesWire<Id>>,
+}
+
+#[derive(Deserialize, Serialize, Eq, PartialEq, Ord, PartialOrd)]
+#[serde(deny_unknown_fields)]
+struct PairWire<Id> {
+    read1: Id,
+    read2: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    barcodes: Option<BarcodesWire<Id>>,
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 enum DatasetFromWire {
     Fastq {
         id: SingleId,
         acquisition: SingleEndSequencingId,
-        assets: NonEmpty<OrderedSet<FastqId>>,
+        reads: NonEmpty<OrderedSet<ReadWire<FastqId>>>,
         #[serde(default)]
         meta: Meta,
         #[serde(default)]
@@ -62,7 +95,7 @@ enum DatasetFromWire {
     PairedFastq {
         id: PairedId,
         acquisition: PairedEndSequencingId,
-        pairs: NonEmpty<OrderedSet<[FastqId; 2]>>,
+        pairs: NonEmpty<OrderedSet<PairWire<FastqId>>>,
         #[serde(default)]
         meta: Meta,
         #[serde(default)]
@@ -76,10 +109,23 @@ impl DatasetFromWire {
             Self::Fastq {
                 id,
                 acquisition,
-                assets,
+                reads,
                 meta,
                 description,
-            } => Single::new(id, acquisition, assets, meta, description).into(),
+            } => {
+                let reads = reads
+                    .into_iter()
+                    .map(|r| Read::new(r.read, r.barcodes.into()))
+                    .collect::<Result<Vec<_>>>()?;
+                Single::new(
+                    id,
+                    acquisition,
+                    NonEmpty::try_from_iter(reads)?,
+                    meta,
+                    description,
+                )?
+                .into()
+            }
             Self::PairedFastq {
                 id,
                 acquisition,
@@ -89,7 +135,7 @@ impl DatasetFromWire {
             } => {
                 let pairs = pairs
                     .into_iter()
-                    .map(|[read1, read2]| Pair::new(read1, read2))
+                    .map(|p| Pair::new(p.read1, p.read2, p.barcodes.into()))
                     .collect::<Result<Vec<_>>>()?;
                 Paired::new(
                     id,
@@ -159,7 +205,7 @@ enum DatasetToWire<'a> {
     Fastq {
         id: &'a SingleId,
         acquisition: &'a SingleEndSequencingId,
-        assets: &'a NonEmpty<OrderedSet<FastqId>>,
+        reads: ReadsToWire<'a>,
         #[serde(skip_serializing_if = "Meta::is_empty")]
         meta: &'a Meta,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -184,7 +230,7 @@ impl<'a> DatasetToWire<'a> {
                 acquisition: match dataset.acquisition() {
                     SingleInput::IlluminaSingleEndSequencing(id) => id,
                 },
-                assets: dataset.assets(),
+                reads: ReadsToWire(dataset.reads()),
                 meta: dataset.meta(),
                 description: dataset.description(),
             },
@@ -201,6 +247,20 @@ impl<'a> DatasetToWire<'a> {
     }
 }
 
+struct ReadsToWire<'a>(&'a NonEmpty<OrderedSet<Read>>);
+
+impl Serialize for ReadsToWire<'_> {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.collect_seq(self.0.iter().map(|read| ReadWire {
+            read: read.read(),
+            barcodes: barcodes_to_wire(read.barcodes()),
+        }))
+    }
+}
+
 struct PairsToWire<'a>(&'a NonEmpty<OrderedSet<Pair>>);
 
 impl Serialize for PairsToWire<'_> {
@@ -208,7 +268,11 @@ impl Serialize for PairsToWire<'_> {
     where
         S: Serializer,
     {
-        serializer.collect_seq(self.0.iter().map(|pair| (pair.read1(), pair.read2())))
+        serializer.collect_seq(self.0.iter().map(|pair| PairWire {
+            read1: pair.read1(),
+            read2: pair.read2(),
+            barcodes: barcodes_to_wire(pair.barcodes()),
+        }))
     }
 }
 
@@ -268,8 +332,41 @@ mod tests {
     }
 
     #[test]
+    fn saves_groups_in_set_order_with_their_barcodes() {
+        use serde_json::json;
+
+        for (kind, field, first, second) in [
+            (
+                "Fastq",
+                "reads",
+                json!({"read": "A", "barcodes": {"umi": "Y"}}),
+                json!({"read": "B", "barcodes": {"umi": "X"}}),
+            ),
+            (
+                "PairedFastq",
+                "pairs",
+                json!({"read1": "B", "read2": "A", "barcodes": {"umi": "Y"}}),
+                json!({"read1": "D", "read2": "C", "barcodes": {"umi": "X"}}),
+            ),
+        ] {
+            let wire: DatasetFromWire = serde_json::from_value(json!({
+                "type": kind, "id": "DATA1", "acquisition": "ACQ1", (field): [second, first]
+            }))
+            .unwrap();
+            let dataset = wire.resolve().unwrap();
+            let saved = serde_json::to_value(DatasetToWire::new(&dataset)).unwrap();
+            assert_eq!(saved[field], json!([first, second]));
+        }
+    }
+
+    #[test]
     fn preserves_ordered_fastq_pairs() {
-        let pair = Pair::new(FastqId::new("B").unwrap(), FastqId::new("A").unwrap()).unwrap();
+        let pair = Pair::new(
+            FastqId::new("B").unwrap(),
+            FastqId::new("A").unwrap(),
+            Default::default(),
+        )
+        .unwrap();
         let dataset: Dataset = Paired::new(
             PairedId::new("DATA1").unwrap(),
             PairedEndSequencingId::new("ACQ1").unwrap(),
@@ -283,7 +380,7 @@ mod tests {
         let json = serde_json::to_string(&DatasetToWire::new(&dataset)).unwrap();
         assert_eq!(
             json,
-            r#"{"type":"PairedFastq","id":"DATA1","acquisition":"ACQ1","pairs":[["B","A"]]}"#
+            r#"{"type":"PairedFastq","id":"DATA1","acquisition":"ACQ1","pairs":[{"read1":"B","read2":"A"}]}"#
         );
         let from_wire: DatasetFromWire = serde_json::from_str(&json).unwrap();
         assert_eq!(from_wire.resolve().unwrap(), dataset);

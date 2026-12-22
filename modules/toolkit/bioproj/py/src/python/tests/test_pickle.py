@@ -52,6 +52,17 @@ def test_domain_and_record_wrappers_pickle(project: Project) -> None:
         assert restored == value
 
 
+def test_read_groups_pickle() -> None:
+    barcodes = dataset.Barcodes(umi=asset.FastqId("UMI"))
+    r1, r2 = asset.FastqId("R1"), asset.FastqId("R2")
+    for value in (
+        barcodes,
+        dataset.Read(r1, barcodes=barcodes),
+        dataset.Pair(r1, r2, barcodes=barcodes),
+    ):
+        assert pickle.loads(pickle.dumps(value)) == value
+
+
 def test_typed_ids_pickle() -> None:
     for kind in (
         ProjectId,
