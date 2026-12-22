@@ -68,18 +68,22 @@ def data(tmp_path: Path) -> Data:
         asset.FastqId("AST_SINGLE"),
         location=FilePath.from_relative("single.fq.gz", tmp_path),
     )
+    umi = asset.Fastq(
+        asset.FastqId("AST_UMI"),
+        location=FilePath.from_relative("umi.fq.gz", tmp_path),
+    )
     paired_data = dataset.PairedFastq(
         dataset.PairedFastqId("DATA1"),
         acquisition=acquisition.IlluminaPairedEndSequencingId("ACQ1"),
-        pairs=[(read1.id, read2.id)],
+        pairs=[dataset.Pair(read1.id, read2.id, barcodes=dataset.Barcodes(umi=umi.id))],
     )
     single_data = dataset.Fastq(
         dataset.FastqId("DATA_SINGLE"),
         acquisition=acquisition.IlluminaSingleEndSequencingId("ACQ_SINGLE"),
-        assets=[single_read.id],
+        reads=[dataset.Read(single_read.id)],
     )
     return Data(
-        assets=[read1, read2, single_read],
+        assets=[read1, read2, umi, single_read],
         datasets=[paired_data, single_data],
     )
 

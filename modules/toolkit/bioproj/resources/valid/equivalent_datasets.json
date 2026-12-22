@@ -14,9 +14,9 @@
       {"type": "Fastq", "id": "C", "location": "C.fq.gz"}
     ],
     "datasets": [
-      {"type": "Fastq", "id": "AB", "acquisition": "ACQ1", "assets": ["A", "B"]},
-      {"type": "Fastq", "id": "AC", "acquisition": "ACQ1", "assets": ["A", "C"]},
-      {"type": "Fastq", "id": "BA", "acquisition": "ACQ1", "assets": ["B", "A"]}
+      {"type": "Fastq", "id": "AB", "acquisition": "ACQ1", "reads": [{"read": "A"}, {"read": "B"}]},
+      {"type": "Fastq", "id": "AC", "acquisition": "ACQ1", "reads": [{"read": "A"}, {"read": "C"}]},
+      {"type": "Fastq", "id": "BA", "acquisition": "ACQ1", "reads": [{"read": "B"}, {"read": "A"}]}
     ]
   },
   "design": {

@@ -1,10 +1,9 @@
-use crate::data::Data;
+use super::{Barcodes, validate_groups};
 use crate::data::asset::fastq::FastqId;
 use crate::primitives::define_entity_id;
 use crate::provenance::acquisition::illumina::PairedEndSequencingId;
 use crate::provenance::{AcquisitionIdRef, Provenance};
 use crate::{Error, Meta, NonEmpty, OrderedSet, Result, Text, UntypedId};
-use std::collections::BTreeSet;
 
 define_entity_id!(
     PairedId,
@@ -54,31 +53,48 @@ impl PairedInput {
     }
 }
 
-/// One ordered read-one/read-two correspondence.
+/// A pair of ordered R1 and R2 FASTQs with synchronized barcode files.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
-pub struct Pair(FastqId, FastqId);
+pub struct Pair {
+    read1: FastqId,
+    read2: FastqId,
+    barcodes: Barcodes,
+}
 
 impl Pair {
-    /// Creates an ordered pair of distinct FASTQ assets.
-    pub fn new(read1: FastqId, read2: FastqId) -> Result<Self> {
-        if read1 == read2 {
-            return Err(Error::invalid(
-                "PairedFastq::pair",
-                "must use distinct Assets",
-            ));
+    /// Creates a group of distinct FASTQ assets.
+    pub fn new(read1: FastqId, read2: FastqId, barcodes: Barcodes) -> Result<Self> {
+        if read1 == read2 || barcodes.umi() == Some(&read1) || barcodes.umi() == Some(&read2) {
+            return Err(Error::invalid("Pair", "must use distinct Assets"));
         }
-        Ok(Self(read1, read2))
+        Ok(Self {
+            read1,
+            read2,
+            barcodes,
+        })
     }
 
-    /// Returns the read-one FASTQ asset ID.
+    /// Returns the R1 FASTQ asset ID.
     pub fn read1(&self) -> &FastqId {
-        &self.0
+        &self.read1
     }
 
-    /// Returns the read-two FASTQ asset ID.
+    /// Returns the R2 FASTQ asset ID.
     pub fn read2(&self) -> &FastqId {
-        &self.1
+        &self.read2
+    }
+
+    /// Returns the associated barcode files.
+    pub fn barcodes(&self) -> &Barcodes {
+        &self.barcodes
+    }
+
+    /// Iterates over the read files followed by their barcode files.
+    pub fn assets(&self) -> impl Iterator<Item = &FastqId> {
+        [&self.read1, &self.read2]
+            .into_iter()
+            .chain(self.barcodes.umi())
     }
 }
 
@@ -102,7 +118,10 @@ impl Paired {
         meta: Meta,
         description: Option<Text>,
     ) -> Result<Self> {
-        validate_unique_assets(&pairs)?;
+        validate_groups(
+            "PairedFastq::pairs",
+            pairs.iter().map(|g| (g.barcodes(), g.assets())),
+        )?;
         Ok(Self {
             id,
             acquisition: acquisition.into(),
@@ -122,25 +141,15 @@ impl Paired {
         &self.acquisition
     }
 
-    pub(crate) fn validate_against(&self, data: &Data) -> Result<()> {
-        for pair in &self.pairs {
-            for asset_id in [pair.read1(), pair.read2()] {
-                match data.get(asset_id) {
-                    Some(Ok(_)) => {}
-                    Some(Err(error)) => return Err(error),
-                    None => {
-                        return Err(Error::missing(
-                            "Dataset",
-                            self.id.as_untyped(),
-                            "pairs",
-                            "Asset",
-                            asset_id.as_untyped(),
-                        ));
-                    }
-                }
-            }
-        }
-        Ok(())
+    /// Iterates over all FASTQs, including barcode files.
+    pub fn assets(&self) -> impl Iterator<Item = &FastqId> {
+        self.pairs.iter().flat_map(Pair::assets)
+    }
+
+    pub(crate) fn has_umi(&self) -> bool {
+        self.pairs
+            .first()
+            .is_some_and(|group| group.barcodes().umi().is_some())
     }
 
     /// Returns the ordered FASTQ pairs.
@@ -159,21 +168,6 @@ impl Paired {
     }
 }
 
-fn validate_unique_assets(pairs: &NonEmpty<OrderedSet<Pair>>) -> Result<()> {
-    let mut assets = BTreeSet::new();
-    for pair in pairs {
-        for id in [pair.read1(), pair.read2()] {
-            if !assets.insert(id) {
-                return Err(Error::invalid(
-                    "PairedFastq::pairs",
-                    format!("FASTQ Asset '{id}' appears more than once"),
-                ));
-            }
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Pair, Paired, PairedId};
@@ -182,7 +176,12 @@ mod tests {
     use crate::provenance::acquisition::illumina::PairedEndSequencingId;
 
     fn pair(read1: &str, read2: &str) -> Pair {
-        Pair::new(FastqId::new(read1).unwrap(), FastqId::new(read2).unwrap()).unwrap()
+        Pair::new(
+            FastqId::new(read1).unwrap(),
+            FastqId::new(read2).unwrap(),
+            Default::default(),
+        )
+        .unwrap()
     }
 
     #[test]

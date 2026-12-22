@@ -29,6 +29,8 @@
   "data": {
     "assets": [
       {"type": "Fastq", "id": "DNA", "location": "DNA.fq.gz"},
+      {"type": "Fastq", "id": "SE_UMI", "location": "se_umi.fq.gz"},
+      {"type": "Fastq", "id": "PE_UMI", "location": "pe_umi.fq.gz"},
       {"type": "Fastq", "id": "RNA", "location": "RNA.fq.gz"},
       {"type": "Fastq", "id": "DNA_R1", "location": "DNA_R1.fq.gz"},
       {"type": "Fastq", "id": "DNA_R2", "location": "DNA_R2.fq.gz"},
@@ -37,11 +39,11 @@
       {"type": "Fastq", "id": "POOL", "location": "POOL.fq.gz"}
     ],
     "datasets": [
-      {"type": "Fastq", "id": "DATA_SE_DNA", "acquisition": "ACQ_SE_DNA", "assets": ["DNA"]},
-      {"type": "Fastq", "id": "DATA_SE_RNA", "acquisition": "ACQ_SE_RNA", "assets": ["RNA"]},
-      {"type": "PairedFastq", "id": "DATA_PE_DNA", "acquisition": "ACQ_PE_DNA", "pairs": [["DNA_R1", "DNA_R2"]]},
-      {"type": "PairedFastq", "id": "DATA_PE_RNA", "acquisition": "ACQ_PE_RNA", "pairs": [["RNA_R1", "RNA_R2"]]},
-      {"type": "Fastq", "id": "DATA_POOL", "acquisition": "ACQ_POOL", "assets": ["POOL"]}
+      {"type": "Fastq", "id": "DATA_SE_DNA", "acquisition": "ACQ_SE_DNA", "reads": [{"read": "DNA"}]},
+      {"type": "Fastq", "id": "DATA_SE_RNA", "acquisition": "ACQ_SE_RNA", "reads": [{"read": "RNA", "barcodes": {"umi": "SE_UMI"}}]},
+      {"type": "PairedFastq", "id": "DATA_PE_DNA", "acquisition": "ACQ_PE_DNA", "pairs": [{"read1": "DNA_R1", "read2": "DNA_R2"}]},
+      {"type": "PairedFastq", "id": "DATA_PE_RNA", "acquisition": "ACQ_PE_RNA", "pairs": [{"read1": "RNA_R1", "read2": "RNA_R2", "barcodes": {"umi": "PE_UMI"}}]},
+      {"type": "Fastq", "id": "DATA_POOL", "acquisition": "ACQ_POOL", "reads": [{"read": "POOL"}]}
     ]
   },
   "design": {

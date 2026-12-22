@@ -18,7 +18,7 @@
         "type": "PairedFastq",
         "id": "DATA1",
         "acquisition": "ACQ1",
-        "pairs": [["AST_R1", "AST_R2"], ["AST_R1", "AST_R3"]]
+        "pairs": [{"read1": "AST_R1", "read2": "AST_R2"}, {"read1": "AST_R1", "read2": "AST_R3"}]
       }
     ]
   },

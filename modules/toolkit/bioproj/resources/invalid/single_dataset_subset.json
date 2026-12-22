@@ -13,8 +13,8 @@
       {"type": "Fastq", "id": "B", "location": "B.fq.gz"}
     ],
     "datasets": [
-      {"type": "Fastq", "id": "Z_FULL", "acquisition": "ACQ1", "assets": ["A", "B"]},
-      {"type": "Fastq", "id": "A_SUBSET", "acquisition": "ACQ1", "assets": ["A"]}
+      {"type": "Fastq", "id": "Z_FULL", "acquisition": "ACQ1", "reads": [{"read": "A"}, {"read": "B"}]},
+      {"type": "Fastq", "id": "A_SUBSET", "acquisition": "ACQ1", "reads": [{"read": "A"}]}
     ]
   },
   "design": {

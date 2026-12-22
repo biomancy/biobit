@@ -1,4 +1,4 @@
-use crate::data::Data;
+use super::{Barcodes, validate_groups};
 use crate::data::asset::fastq::FastqId;
 use crate::primitives::define_entity_id;
 use crate::provenance::acquisition::illumina::SingleEndSequencingId;
@@ -10,9 +10,9 @@ define_entity_id!(
     "The identifier of a [`crate::data::dataset::fastq::Single`] dataset."
 );
 
-/// An acquisition compatible with an independent-file FASTQ dataset.
+/// An acquisition compatible with a single-end FASTQ dataset.
 ///
-/// This dataset-owned contract can grow to include other single-file FASTQ
+/// This dataset-owned contract can grow to include other single-end FASTQ
 /// producers without coupling [`crate::data::Asset`] to acquisition semantics.
 #[derive(Clone, Debug, Eq, PartialEq, derive_more::From)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
@@ -53,13 +53,46 @@ impl SingleInput {
     }
 }
 
-/// A complete representation made from independent FASTQ files.
+/// A single-end FASTQ with synchronized barcode files.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct Read {
+    read: FastqId,
+    barcodes: Barcodes,
+}
+
+impl Read {
+    /// Creates a group of distinct FASTQ assets.
+    pub fn new(read: FastqId, barcodes: Barcodes) -> Result<Self> {
+        if barcodes.umi() == Some(&read) {
+            return Err(Error::invalid("Read", "must use distinct Assets"));
+        }
+        Ok(Self { read, barcodes })
+    }
+
+    /// Returns the read FASTQ asset ID.
+    pub fn read(&self) -> &FastqId {
+        &self.read
+    }
+
+    /// Returns the associated barcode files.
+    pub fn barcodes(&self) -> &Barcodes {
+        &self.barcodes
+    }
+
+    /// Iterates over the read files followed by their barcode files.
+    pub fn assets(&self) -> impl Iterator<Item = &FastqId> {
+        [&self.read].into_iter().chain(self.barcodes.umi())
+    }
+}
+
+/// A complete representation made from single-end FASTQs.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub struct Single {
     id: SingleId,
     acquisition: SingleInput,
-    assets: NonEmpty<OrderedSet<FastqId>>,
+    reads: NonEmpty<OrderedSet<Read>>,
     meta: Meta,
     description: Option<Text>,
 }
@@ -69,17 +102,21 @@ impl Single {
     pub fn new(
         id: SingleId,
         acquisition: impl Into<SingleInput>,
-        assets: NonEmpty<OrderedSet<FastqId>>,
+        reads: NonEmpty<OrderedSet<Read>>,
         meta: Meta,
         description: Option<Text>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self> {
+        validate_groups(
+            "Fastq::reads",
+            reads.iter().map(|g| (g.barcodes(), g.assets())),
+        )?;
+        Ok(Self {
             id,
             acquisition: acquisition.into(),
-            assets,
+            reads,
             meta,
             description,
-        }
+        })
     }
 
     /// Returns this dataset's identifier.
@@ -92,28 +129,20 @@ impl Single {
         &self.acquisition
     }
 
-    pub(crate) fn validate_against(&self, data: &Data) -> Result<()> {
-        for asset_id in &self.assets {
-            match data.get(asset_id) {
-                Some(Ok(_)) => {}
-                Some(Err(error)) => return Err(error),
-                None => {
-                    return Err(Error::missing(
-                        "Dataset",
-                        self.id.as_untyped(),
-                        "assets",
-                        "Asset",
-                        asset_id.as_untyped(),
-                    ));
-                }
-            }
-        }
-        Ok(())
+    /// Iterates over all FASTQs, including barcode files.
+    pub fn assets(&self) -> impl Iterator<Item = &FastqId> {
+        self.reads.iter().flat_map(Read::assets)
     }
 
-    /// Returns the complete set of FASTQ assets.
-    pub fn assets(&self) -> &NonEmpty<OrderedSet<FastqId>> {
-        &self.assets
+    pub(crate) fn has_umi(&self) -> bool {
+        self.reads
+            .first()
+            .is_some_and(|group| group.barcodes().umi().is_some())
+    }
+
+    /// Returns the single-end FASTQ groups.
+    pub fn reads(&self) -> &NonEmpty<OrderedSet<Read>> {
+        &self.reads
     }
 
     /// Returns auxiliary, non-structural metadata.

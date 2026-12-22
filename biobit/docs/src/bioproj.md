@@ -48,16 +48,14 @@ An **Asset** describes one immutable file and its location. A **Dataset** arrang
 Assets into a complete representation of one compatible Acquisition and defines
 the relationships between its files.
 
-Rust types enforce compatibility between each Dataset layout and its Acquisition.
-
-Currently, every Asset is one FASTQ file. The two Dataset layouts are:
+Rust types enforce compatibility between each `Dataset` layout and its `Acquisition`. Currently, each `Asset` represents one FASTQ file, and datasets group related files:
 
 | Dataset | Contents | Compatible Acquisition |
 | --- | --- | --- |
-| `Fastq` | One or more FASTQ files. | Illumina single-end sequencing. |
-| `PairedFastq` | One or more ordered pairs of FASTQ files: read 1, then read 2. | Illumina paired-end sequencing. |
+| `Fastq` | One or more `Read` objects in `reads`. | Illumina single-end sequencing. |
+| `PairedFastq` | One or more `Pair` objects in `pairs`, each with an ordered R1 and R2. | Illumina paired-end sequencing. |
 
-Each Asset appears at most once within a Dataset. Pairing belongs to the Dataset.
+Each `Read` or `Pair` can reference a separate FASTQ asset containing unique molecular identifiers (UMIs). As with paired reads, the order and record names in the UMI FASTQ must match the corresponding read (or R1/R2) FASTQ layout.
 
 All Datasets for an Acquisition represent the same complete released
 observations with the same interpretation. They may differ in file splitting or

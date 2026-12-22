@@ -29,13 +29,51 @@ class PairedFastqId:
     def __hash__(self) -> int: ...
 
 @final
+class Barcodes:
+    def __new__(cls, *, umi: AssetFastqId | None = None) -> Self: ...
+    @property
+    def umi(self) -> AssetFastqId | None: ...
+    def __eq__(self, other: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+
+@final
+class Read:
+    def __new__(
+        cls, read: AssetFastqId, *, barcodes: Barcodes | None = None
+    ) -> Self: ...
+    @property
+    def read(self) -> AssetFastqId: ...
+    @property
+    def barcodes(self) -> Barcodes: ...
+    def __eq__(self, other: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+
+@final
+class Pair:
+    def __new__(
+        cls,
+        read1: AssetFastqId,
+        read2: AssetFastqId,
+        *,
+        barcodes: Barcodes | None = None,
+    ) -> Self: ...
+    @property
+    def read1(self) -> AssetFastqId: ...
+    @property
+    def read2(self) -> AssetFastqId: ...
+    @property
+    def barcodes(self) -> Barcodes: ...
+    def __eq__(self, other: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+
+@final
 class Fastq:
     def __new__(
         cls,
         id: FastqId,
         *,
         acquisition: IlluminaSingleEndSequencingId,
-        assets: Iterable[AssetFastqId],
+        reads: Iterable[Read],
         meta: Mapping[str, MetaValue] | None = None,
         description: str | None = None,
     ) -> Self: ...
@@ -44,7 +82,7 @@ class Fastq:
     @property
     def acquisition(self) -> IlluminaSingleEndSequencingId: ...
     @property
-    def assets(self) -> frozenset[AssetFastqId]: ...
+    def reads(self) -> frozenset[Read]: ...
     @property
     def meta(self) -> Mapping[str, MetaValue]: ...
     @property
@@ -59,7 +97,7 @@ class PairedFastq:
         id: PairedFastqId,
         *,
         acquisition: IlluminaPairedEndSequencingId,
-        pairs: Iterable[tuple[AssetFastqId, AssetFastqId]],
+        pairs: Iterable[Pair],
         meta: Mapping[str, MetaValue] | None = None,
         description: str | None = None,
     ) -> Self: ...
@@ -68,7 +106,7 @@ class PairedFastq:
     @property
     def acquisition(self) -> IlluminaPairedEndSequencingId: ...
     @property
-    def pairs(self) -> frozenset[tuple[AssetFastqId, AssetFastqId]]: ...
+    def pairs(self) -> frozenset[Pair]: ...
     @property
     def meta(self) -> Mapping[str, MetaValue]: ...
     @property
@@ -80,10 +118,13 @@ type Dataset = Fastq | PairedFastq
 type DatasetId = FastqId | PairedFastqId
 
 __all__ = [
+    "Barcodes",
     "Dataset",
     "DatasetId",
     "Fastq",
     "FastqId",
+    "Pair",
     "PairedFastq",
     "PairedFastqId",
+    "Read",
 ]

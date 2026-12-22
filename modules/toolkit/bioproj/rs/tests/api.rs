@@ -150,19 +150,26 @@ fn stub_project() -> Project {
     });
 
     let datasets = [
-        Dataset::from(dataset::Single::new(
-            dataset::SingleId::new("DATA_SE").unwrap(),
-            single.clone(),
-            NonEmpty::try_from_iter([fastq]).unwrap(),
-            Default::default(),
-            None,
-        )),
+        Dataset::from(
+            dataset::Single::new(
+                dataset::SingleId::new("DATA_SE").unwrap(),
+                single.clone(),
+                NonEmpty::try_from_iter([dataset::Read::new(fastq, Default::default()).unwrap()])
+                    .unwrap(),
+                Default::default(),
+                None,
+            )
+            .unwrap(),
+        ),
         // Read-one sorts after read-two by ID; pairing keeps its own order.
         Dataset::from(
             dataset::Paired::new(
                 dataset::PairedId::new("DATA_PE").unwrap(),
                 paired.clone(),
-                NonEmpty::try_from_iter([dataset::Pair::new(read1, read2).unwrap()]).unwrap(),
+                NonEmpty::try_from_iter([
+                    dataset::Pair::new(read1, read2, Default::default()).unwrap()
+                ])
+                .unwrap(),
                 Default::default(),
                 None,
             )
@@ -172,8 +179,13 @@ fn stub_project() -> Project {
             dataset::Paired::new(
                 dataset::PairedId::new("DATA_PE2").unwrap(),
                 paired_repeat.clone(),
-                NonEmpty::try_from_iter([dataset::Pair::new(repeat_read1, repeat_read2).unwrap()])
-                    .unwrap(),
+                NonEmpty::try_from_iter([dataset::Pair::new(
+                    repeat_read1,
+                    repeat_read2,
+                    Default::default(),
+                )
+                .unwrap()])
+                .unwrap(),
                 Default::default(),
                 None,
             )
@@ -585,12 +597,8 @@ fn a_unit_preserves_repeated_measurements_and_their_file_layouts() {
             .collect();
         assert_eq!(datasets.len(), 1);
         let assets: Vec<_> = match datasets[0] {
-            Dataset::Fastq(value) => value.assets().iter().collect(),
-            Dataset::PairedFastq(value) => value
-                .pairs()
-                .iter()
-                .flat_map(|pair| [pair.read1(), pair.read2()])
-                .collect(),
+            Dataset::Fastq(value) => value.assets().collect(),
+            Dataset::PairedFastq(value) => value.assets().collect(),
         };
 
         let files: Vec<_> = assets
@@ -631,4 +639,14 @@ fn a_unit_preserves_repeated_measurements_and_their_file_layouts() {
         Some(&MetaVal::try_from("Illumina NovaSeq 6000").unwrap())
     );
     assert_eq!(paired.description().unwrap().as_str(), "First measurement");
+}
+
+#[test]
+fn umi_assets_must_be_distinct_from_reads() {
+    let r1 = asset::FastqId::new("R1").unwrap();
+    let r2 = asset::FastqId::new("R2").unwrap();
+    let barcodes = dataset::Barcodes::new(Some(r1.clone()));
+    assert!(dataset::Read::new(r1.clone(), barcodes.clone()).is_err());
+    assert!(dataset::Pair::new(r1.clone(), r2.clone(), barcodes.clone()).is_err());
+    assert!(dataset::Pair::new(r2, r1, barcodes).is_err());
 }

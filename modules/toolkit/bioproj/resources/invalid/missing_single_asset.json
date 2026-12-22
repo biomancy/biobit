@@ -9,7 +9,7 @@
   },
   "data": {
     "assets": [{"type": "Fastq", "id": "AST1", "location": "AST1.fq.gz"}],
-    "datasets": [{"type": "Fastq", "id": "DATA1", "acquisition": "ACQ1", "assets": ["MISSING"]}]
+    "datasets": [{"type": "Fastq", "id": "DATA1", "acquisition": "ACQ1", "reads": [{"read": "MISSING"}]}]
   },
   "design": {
     "units": [{"id": "UNIT_A", "acquisitions": ["ACQ1"]}],

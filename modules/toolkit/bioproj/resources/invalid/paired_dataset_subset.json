@@ -15,8 +15,8 @@
       {"type": "Fastq", "id": "D", "location": "D.fq.gz"}
     ],
     "datasets": [
-      {"type": "PairedFastq", "id": "Z_SUBSET", "acquisition": "ACQ1", "pairs": [["A", "B"]]},
-      {"type": "PairedFastq", "id": "A_FULL", "acquisition": "ACQ1", "pairs": [["A", "B"], ["C", "D"]]}
+      {"type": "PairedFastq", "id": "Z_SUBSET", "acquisition": "ACQ1", "pairs": [{"read1": "A", "read2": "B"}]},
+      {"type": "PairedFastq", "id": "A_FULL", "acquisition": "ACQ1", "pairs": [{"read1": "A", "read2": "B"}, {"read1": "C", "read2": "D"}]}
     ]
   },
   "design": {

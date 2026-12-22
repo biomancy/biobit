@@ -1,5 +1,6 @@
 //! Dataset variants and their Python conversions.
 
+mod barcodes;
 mod paired;
 mod single;
 
@@ -11,7 +12,10 @@ use crate::primitives::define_family_conversions;
 
 use rs::data::DatasetIdRef;
 
+use barcodes::PyBarcodes;
+use paired::PyPair;
 pub use paired::{PyPairedFastq, PyPairedFastqId};
+use single::PyRead;
 pub use single::{PyDatasetFastq, PyDatasetFastqId};
 
 define_family_conversions! {
@@ -29,6 +33,9 @@ define_family_conversions! {
 pub fn construct<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyModule>> {
     let module = ImportablePyModuleBuilder::new(py, name)?
         .defaults()?
+        .add_class::<PyBarcodes>()?
+        .add_class::<PyRead>()?
+        .add_class::<PyPair>()?
         .add_class::<PyDatasetFastqId>()?
         .add_class::<PyDatasetFastq>()?
         .add_class::<PyPairedFastqId>()?
@@ -49,12 +56,15 @@ pub fn construct<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyModu
     module.add(
         "__all__",
         [
+            "Barcodes",
             "Dataset",
             "DatasetId",
             "Fastq",
             "FastqId",
+            "Pair",
             "PairedFastq",
             "PairedFastqId",
+            "Read",
         ],
     )?;
     Ok(module)

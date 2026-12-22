@@ -12,7 +12,7 @@
       {"type": "Fastq", "id": "AST_R1", "location": "AST_R1.fq.gz"},
       {"type": "Fastq", "id": "AST_R2", "location": "AST_R2.fq.gz"}
     ],
-    "datasets": [{"type": "PairedFastq", "id": "DATA1", "acquisition": "ACQ1", "pairs": [["AST_R1", "AST_R2"]]}]
+    "datasets": [{"type": "PairedFastq", "id": "DATA1", "acquisition": "ACQ1", "pairs": [{"read1": "AST_R1", "read2": "AST_R2"}]}]
   },
   "design": {
     "units": [{"id": "UNIT_A", "acquisitions": ["ACQ1"]}],
