@@ -13,8 +13,9 @@ concurrency:
     cancel-in-progress: true
 
 env:
-    PIXI_VERSION: v0.81.0
-    RUST_VERSION: 1.100.0
+    MATURIN_VERSION: v1.16.0
+    PIXI_VERSION: v0.87.0
+    RUST_VERSION: 1.100.1
     PYTHON_PACKAGE_PATH: biobit/py
     DOCS_OUTPUT_PATH: biobit/docs/site
 
@@ -24,9 +25,9 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Setup the repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7.0.1
             - name: Setup Pixi Docs Environment
-              uses: prefix-dev/setup-pixi@v0.9.2
+              uses: prefix-dev/setup-pixi@v0.11.4
               with:
                   pixi-version: ${{ env.PIXI_VERSION }}
                   environments: "docs"
@@ -36,7 +37,7 @@ jobs:
               run: pixi run -e docs build-docs
             - name: Upload docs artifact
               if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) || github.event_name == 'release'
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7.0.2
               with:
                   name: docs-site
                   path: ${{ env.DOCS_OUTPUT_PATH }}
@@ -47,9 +48,9 @@ jobs:
         needs: [docs]
         steps:
             - name: Setup the repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7.0.1
             - name: Setup the environment
-              uses: prefix-dev/setup-pixi@v0.9.2
+              uses: prefix-dev/setup-pixi@v0.11.4
               with:
                   pixi-version: ${{ env.PIXI_VERSION }}
                   environments: "rust"
@@ -68,9 +69,9 @@ jobs:
                 python-env: ["py-3-15t"]
         steps:
             - name: Setup the repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7.0.1
             - name: Setup the environment (${{ matrix.python-env }})
-              uses: prefix-dev/setup-pixi@v0.9.2
+              uses: prefix-dev/setup-pixi@v0.11.4
               with:
                   pixi-version: ${{ env.PIXI_VERSION }}
                   environments: ${{ matrix.python-env }}
@@ -90,7 +91,7 @@ jobs:
                 python: ["3.14t", "3.15t"]
         steps:
             - name: Setup the repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7.0.1
             - name: Resolve symlinks
               run: |
                   for link in $(find . -type l)
@@ -100,8 +101,9 @@ jobs:
                       cp --remove-destination --recursive "${source}" "${link}"
                   done
             - name: Build wheels (${{ matrix.target }})
-              uses: PyO3/maturin-action@v1
+              uses: PyO3/maturin-action@v1.51.0
               with:
+                  maturin-version: ${{ env.MATURIN_VERSION }}
                   target: ${{ matrix.target }}
                   args: --release --out dist --interpreter ${{ matrix.python }}
                   working-directory: ${{ env.PYTHON_PACKAGE_PATH }}
@@ -110,7 +112,7 @@ jobs:
                   manylinux: auto
             - name: Upload wheels
               if: github.event_name == 'release'
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7.0.2
               with:
                   name: linux-${{ matrix.target }}-${{ matrix.python }}-wheels
                   path: ${{ env.PYTHON_PACKAGE_PATH }}/dist/*.whl
@@ -123,16 +125,17 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Download all wheels
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8.0.2
               with:
                   pattern: "*-wheels"
                   path: dist
                   merge-multiple: true
             - name: Publish to PyPI
-              uses: PyO3/maturin-action@v1
+              uses: PyO3/maturin-action@v1.51.0
               env:
                   MATURIN_PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
               with:
+                  maturin-version: ${{ env.MATURIN_VERSION }}
                   command: upload
                   args: --non-interactive --skip-existing dist/*.whl
 
@@ -165,12 +168,12 @@ jobs:
                     echo "COMMIT_MSG=Deploy documentation for dev branch (${{ github.sha }})" >> $GITHUB_OUTPUT
                   fi
             - name: Download docs artifact
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8.0.2
               with:
                   name: docs-site
                   path: site
             - name: Deploy docs to GitHub Pages
-              uses: peaceiris/actions-gh-pages@v4
+              uses: peaceiris/actions-gh-pages@v4.1.0
               with:
                   github_token: ${{ secrets.GITHUB_TOKEN }}
                   publish_branch: gh-pages
